@@ -43,7 +43,7 @@ export default {
 
 ## 2. 登记
 
-`src/providers/index.js` 加一行 import 和一行注册。
+`src/providers/index.js` 加一行 import 和一行注册。Config schema 由注册表展开：`defaults` 里的端点与 key 引用、每个工具一个默认关闭的开关，都会自动成为配置默认值，**不需要**改 `cordis.patch.yml`。
 
 ## 3. 同步客户端
 

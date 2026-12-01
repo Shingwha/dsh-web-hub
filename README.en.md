@@ -57,6 +57,8 @@ Keys are optional and live inside their provider group:
 
 Keys are stored in the local credential store; the configuration keeps only the reference name. A provider that needs no key shows `keyless` beside its group title.
 
+Defaults — which providers exist, their endpoints, and each switch's initial state — live in the plugin's Config schema, not in the saved configuration. A profile file therefore holds only the fields you changed, which is why a newer release can add a provider to an existing profile instead of it disappearing behind an older saved snapshot.
+
 ## Supported providers
 
 | Provider | Search | Extract | Works without a key |

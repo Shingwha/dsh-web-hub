@@ -7,7 +7,9 @@
  * special case: `web_search: false` means the model does not see it.
  */
 
-const BUILTINS = ['web_search', 'web_fetch']
+/** The preset's web tools, which this plugin masks rather than registers. */
+export const BUILTINS = ['web_search', 'web_fetch']
+
 const RETRY_LIMIT = 40
 
 const REASON =

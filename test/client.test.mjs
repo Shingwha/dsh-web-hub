@@ -249,3 +249,34 @@ test('a batch search groups its sources by query', async () => {
   const indexes = nodes.filter(node => node.className === 'wh-item-index').map(node => node.text)
   assert.deepEqual(indexes, ['1', '2', '1'], 'numbering restarts in each query')
 })
+
+test('a search card honors shared useDisclosure state when provided', async () => {
+  const { registrations } = await load()
+  const view = registrations.find(entry => entry.registration.key === 'anysearch_search').component
+  const block = {
+    kind: 'result',
+    isError: false,
+    content: [{ type: 'text', text: 'x' }],
+    call: { name: 'anysearch_search', argsRaw: JSON.stringify({ query: 'q' }) },
+    meta: { truncated: false, sources: [{ url: 'https://a.example/1', title: 'A' }] },
+  }
+  const closed = walk(view({ t, phase: 'result', toolName: 'anysearch_search', block, useDisclosure: () => ({ expanded: false, toggle: () => {} }) }))
+  assert.ok(!closed.some(node => node.className === 'wh-card-body'))
+  const open = walk(view({ t, phase: 'result', toolName: 'anysearch_search', block, useDisclosure: () => ({ expanded: true, toggle: () => {} }) }))
+  assert.ok(open.some(node => node.className === 'wh-card-body'))
+})
+
+test('a preparing phase renders a running non-expandable row', async () => {
+  const { registrations } = await load()
+  const view = registrations.find(entry => entry.registration.key === 'anysearch_search').component
+  const nodes = walkNodes(view({ t, phase: 'preparing', toolName: 'anysearch_search', block: { name: 'anysearch_search' }, useDisclosure: () => ({ expanded: false, toggle: () => {} }) }))
+  assert.ok(nodes.some(node => node.className === 'wh-card-row'))
+  assert.ok(nodes.some(node => node.text === 'cardRunning'))
+  assert.ok(!nodes.some(node => node.className === 'wh-card-chevron'))
+})
+
+test('the panel renders summary text when view is summary', async () => {
+  const { registrations } = await load()
+  const panel = registrations.find(entry => entry.registration.name === 'plugins.bundle.config').component
+  assert.equal(panel({ t, view: 'summary' }), 'summary')
+})

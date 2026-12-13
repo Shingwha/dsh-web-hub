@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({
       '.wh-group-name{font-size:14px;font-weight:500;line-height:20px}',
       '.wh-group-tags{display:flex;align-items:center;gap:8px}',
       '.wh-group-count{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '.wh-chip{font-size:11px;line-height:1.5;color:var(--dsw-alias-state-warning-primary,#b4690e);white-space:nowrap}',
+      '.wh-chip{font-size:11px;line-height:1.5;color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-state-warning-primary,#b4690e));white-space:nowrap}',
       '.wh-chip-quiet{color:var(--dsw-alias-label-tertiary)}',
       '.wh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;padding:12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}',
       '.wh-tool{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,var(--dsw-alias-bg-module-platform));cursor:pointer}',
@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
       '.wh-tool-main{display:flex;align-items:center;gap:10px;min-width:0}',
       '.wh-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.5}',
       '.wh-tool-switch{display:inline-flex;flex:none}',
-      '.wh-note{font-size:10.5px;font-weight:500;line-height:1.6;padding:0 5px;border-radius:4px;background:rgba(180,105,14,0.14);color:var(--dsw-alias-state-warning-primary,#b4690e);white-space:nowrap}',
+      '.wh-note{font-size:10.5px;font-weight:500;line-height:1.6;padding:0 5px;border-radius:4px;background:rgba(180,105,14,0.14);color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-state-warning-primary,#b4690e));white-space:nowrap}',
       '.wh-hint{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
       '.wh-keyrow{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 0;border-top:0.5px solid var(--dsw-alias-border-l2)}',
       '.wh-keyrow-main{display:flex;align-items:center;gap:8px;min-width:0}',
@@ -807,7 +807,10 @@ window.__ModuleLoader__.load({
 
     function ToolCard(props) {
       const { t, kind, phase, block, toolName } = props
-      const [open, setOpen] = React.useState(false)
+      const disclosure = typeof props.useDisclosure === 'function' ? props.useDisclosure() : undefined
+      const [localOpen, setLocalOpen] = React.useState(false)
+      const sharedDisclosure = disclosure !== undefined && typeof disclosure.expanded === 'boolean' && typeof disclosure.toggle === 'function'
+      const open = sharedDisclosure ? disclosure.expanded : localOpen
       const args = callArguments(block)
       const card = kind === 'search' ? searchCard(block) : fetchCard(block)
       const text = resultText(block)
@@ -830,7 +833,11 @@ window.__ModuleLoader__.load({
       const status = failed
         ? t('cardFailed')
         : running ? t('cardRunning') : (kind === 'search' ? count : '')
-      const toggle = () => { if (expandable) setOpen(value => !value) }
+      const toggle = () => {
+        if (!expandable) return
+        if (sharedDisclosure) disclosure.toggle()
+        else setLocalOpen(value => !value)
+      }
 
       // The row itself is only a pointer convenience; the chevron is the real
       // control, so a keyboard and a screen reader get one button whose state
@@ -1019,6 +1026,7 @@ window.__ModuleLoader__.load({
     }
 
     function Panel(props) {
+      if (props.view === 'summary') return props.t('summary')
       return h(React.Fragment, null,
         h('style', null, STYLES),
         h(Boundary, { t: props.t }, h(PanelInner, props)))

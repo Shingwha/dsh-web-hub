@@ -1,18 +1,9 @@
 import z from '@deepseek-ai/schemastery'
 import { BUILTINS } from './builtin.js'
+import { DEFAULTS } from './defaults.js'
 import { providers, publicName } from './providers/index.js'
 
-/**
- * Settings applied when a provider omits them.
- *
- * `maxResults: 0` means "do not ask for a count" — every provider then answers
- * with its own default, which is what the model should see unless the user
- * deliberately pins a number.
- */
-export const DEFAULTS = {
-  maxResults: 0,
-  timeoutMs: 30_000,
-}
+export { DEFAULTS }
 
 /**
  * One provider's connection fields, defaulted from its registry entry.

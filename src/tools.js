@@ -1,4 +1,4 @@
-import { DEFAULTS } from './config.js'
+import { DEFAULTS } from './defaults.js'
 import { providers, publicName } from './providers/index.js'
 import { createTransport } from './transport.js'
 
@@ -84,6 +84,8 @@ function definition(ctx, provider, tool, name, settings) {
     description: tool.description,
     parameters: tool.parameters,
     timeoutMs: tool.timeoutMs ?? providerSettings(settings, provider).timeoutMs,
+    host: 'independent',
+    isConcurrencySafe: () => tool.concurrencySafe !== false,
     output: {
       schema: {
         type: 'object',
@@ -111,4 +113,90 @@ export function toolCatalog(ctx, settings) {
       }
     })
   ))
+}
+
+/**
+ * Mount every provider tool behind the live switch map.
+ *
+ * DSH 0.2.3-alpha.2+ removed the `{ when }` option from `ctx.tools.register()`
+ * in favor of composable registries included via `ctx.tools.include()`. A
+ * lightweight `ToolSource` evaluates each switch per viewing scope without
+ * importing version-specific registry classes:
+ * - unscoped lookups (`scope === undefined`) expose every tool so conflict
+ *   checks, `toolOrder`, and `restrict({ allow })` know the complete catalog;
+ * - scoped lookups (`scope !== undefined`, i.e. every Agent step under Native
+ *   and PTC roots) expose only the tools currently switched on.
+ *
+ * Older DSH releases without `ctx.tools.include()` keep the legacy
+ * `register(definition, { when })` path.
+ *
+ * @returns a disposer that tears down every registration, guard, and listener.
+ */
+export function mountProviderTools(ctx, settings) {
+  const entries = toolCatalog(ctx, settings)
+
+  if (typeof ctx.tools.include !== 'function') {
+    const disposers = entries.map(({ definition, when }) => (
+      ctx.tools.register(definition, { when })
+    ))
+    return () => {
+      for (const dispose of disposers) {
+        try {
+          dispose()
+        } catch {}
+      }
+    }
+  }
+
+  const byName = new Map(entries.map(entry => [entry.definition.name, entry]))
+  const allDefinitions = entries.map(entry => entry.definition)
+  const source = {
+    get(name, scope) {
+      const entry = byName.get(name)
+      if (entry === undefined) return undefined
+      if (scope === undefined) return entry.definition
+      return entry.when() ? entry.definition : undefined
+    },
+    getAll(scope) {
+      if (scope === undefined) return allDefinitions
+      return entries.filter(entry => entry.when()).map(entry => entry.definition)
+    },
+  }
+
+  const stopInclude = ctx.tools.include(source)
+  const stopGuard = typeof ctx.tools.guard === 'function'
+    ? ctx.tools.guard((exec) => {
+      const entry = byName.get(exec.name)
+      if (entry === undefined || entry.when()) return undefined
+      return `Tool "${exec.name}" is turned off in dsh-web-hub. Enable it under Plugins → dsh-web-hub to use it.`
+    })
+    : () => {}
+
+  const notify = () => {
+    try {
+      ctx.emit?.('tools/change')
+    } catch {}
+  }
+  const listens = typeof ctx.on === 'function'
+    ? [
+      ctx.on('app-boot/config-reload', notify),
+      ctx.on('settings/document-updated', (ns) => {
+        if (String(ns).includes('web-hub')) notify()
+      }),
+    ]
+    : []
+
+  return () => {
+    for (const dispose of listens) {
+      try {
+        dispose()
+      } catch {}
+    }
+    try {
+      stopGuard()
+    } catch {}
+    try {
+      stopInclude()
+    } catch {}
+  }
 }

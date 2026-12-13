@@ -52,7 +52,9 @@ function splice(source, block) {
   if (start === -1 || end === -1) {
     throw new Error('client.js has no generated catalog block; add the markers first')
   }
-  return source.slice(0, start) + block + source.slice(end + END.length)
+  const eol = source.includes('\r\n') ? '\r\n' : '\n'
+  const formatted = eol === '\n' ? block : block.replace(/\n/g, eol)
+  return source.slice(0, start) + formatted + source.slice(end + END.length)
 }
 
 const source = await readFile(CLIENT, 'utf8')

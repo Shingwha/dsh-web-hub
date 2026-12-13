@@ -1,5 +1,5 @@
 import { Config, readers } from './src/config.js'
-import { toolCatalog } from './src/tools.js'
+import { mountProviderTools } from './src/tools.js'
 import { applyBuiltinSwitches } from './src/builtin.js'
 
 export { Config }
@@ -17,17 +17,5 @@ export function apply(ctx, config) {
   const settings = readers(config)
 
   ctx.effect(() => applyBuiltinSwitches(ctx, settings), 'dsh-web-hub: built-in web tools')
-
-  ctx.effect(() => {
-    const disposers = toolCatalog(ctx, settings).map(({ definition, when }) => (
-      ctx.tools.register(definition, { when })
-    ))
-    return () => {
-      for (const dispose of disposers) {
-        try {
-          dispose()
-        } catch {}
-      }
-    }
-  }, 'dsh-web-hub: provider tools')
+  ctx.effect(() => mountProviderTools(ctx, settings), 'dsh-web-hub: provider tools')
 }
